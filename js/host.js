@@ -7,7 +7,7 @@ import {
   h, screen, toast, fatal, topbar, timer, setTimer, optionTile, questionHead, rich, field,
   leaderboard, podium, reviewList, goHome, onTick, safeUrl,
 } from './ui.js';
-import { defaultQuizUrl } from './config.js';
+import { defaultQuizUrl } from './settings.js';
 
 const KEY = 'nchoot.host';
 const GRACE = 1000; // ms: answers that reach the server up to 1 s after the timer still count

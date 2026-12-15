@@ -1,21 +1,16 @@
 // Entry point: connect to Firebase, then show the home screen or resume a game in progress.
-import { connect, isConfigured, explain, db, ref, onValue } from './fb.js';
+import { connect, explain, db, ref, onValue } from './fb.js';
 import { h, screen, fatal, topbar } from './ui.js';
 import * as host from './host.js';
 import * as player from './player.js';
 
 async function main() {
-  if (!isConfigured()) {
-    fatal('Firebase is not configured yet',
-      'Open js/config.js and paste your Firebase web app config. The README explains where to find it.');
-    return;
-  }
   screen('loading', () => ({ el: h('div.center', {}, h('div.spinner', { 'aria-label': 'Loading' })) }));
   try {
     await connect();
   } catch (e) {
     console.error(e);
-    fatal('Could not connect to Firebase', explain(e));
+    fatal(String(e.code).startsWith('config/') ? 'Firebase is not set up yet' : 'Could not connect to Firebase', explain(e));
     return;
   }
   watchConnection();
@@ -43,7 +38,7 @@ function home() {
 // Shows a banner when the realtime connection drops for more than a few seconds.
 function watchConnection() {
   const banner = h('div.offline', { role: 'status', hidden: true },
-    'Connecting to the game server… If this does not go away, check your network or the databaseURL in js/config.js.');
+    'Connecting to the game server… If this does not go away, check your network or the databaseURL in firebase.config.json.');
   document.body.append(banner);
   let pending;
   onValue(ref(db, '.info/connected'), (snap) => {

@@ -18,34 +18,59 @@ Firebase Realtime Database for the live part. No build step.
 
 ## 1. Set up Firebase (about 5 minutes, free plan)
 
+Menu names follow the current Firebase console (Spanish labels in brackets).
+
 1. Go to <https://console.firebase.google.com> → **Create a project** (Google Analytics is not needed).
-2. **Build → Realtime Database → Create database**. Pick a location, start in **locked mode**.
-   Open the **Rules** tab, replace everything with the content of [`database.rules.json`](database.rules.json)
-   and click **Publish**.
-3. **Build → Authentication → Get started → Sign-in method → Anonymous → Enable → Save**.
-4. **Authentication → Settings → Authorized domains → Add domain**: `<your-github-user>.github.io`.
-5. **Project settings** (gear icon) → **General → Your apps → Web (`</>`)**. Register an app
-   (no Firebase Hosting needed) and copy the `firebaseConfig` object into [`js/config.js`](js/config.js).
+2. **Databases & Storage (Bases de datos y almacenamiento) → Realtime Database → Create database**.
+   Pick a location, start in **locked mode**. Open the **Rules (Reglas)** tab, replace everything
+   with the content of [`database.rules.json`](database.rules.json) and click **Publish (Publicar)**.
+3. **Security (Seguridad) → Authentication → Get started → Sign-in method (Método de acceso) →
+   Anonymous (Anónimo) → Enable → Save**.
+4. **Authentication → Settings (Configuración) → Authorized domains (Dominios autorizados) → Add domain**:
+   `<your-github-user>.github.io`.
+5. **Project overview (Descripción general del proyecto) → Add app → Web (`</>`)**. Register an app
+   (no Firebase Hosting needed). Keep the `firebaseConfig` object it shows for the next step.
    Check that it has a `databaseURL`. If it doesn't, copy the URL shown at the top of
-   **Realtime Database → Data**.
+   **Realtime Database → Data (Datos)**.
 
-The config in `js/config.js` is not a secret: Firebase web config is meant to be public, and the
-database rules are what protect the data. The free plan allows 100 simultaneous connections.
+The free plan allows 100 simultaneous connections.
 
-## 2. Publish on GitHub Pages
+## 2. Give the app your Firebase config (without committing it)
 
-```sh
-git init && git add . && git commit -m "nchoot"
-gh repo create nchoot --public --source . --push   # or create the repo on github.com and push
-```
+The config is read at runtime from `firebase.config.json`, next to `index.html`. That file is
+gitignored; [`firebase.config.example.json`](firebase.config.example.json) shows its shape.
 
-On GitHub: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)` → Save**.
-After a minute the game is live at `https://<your-github-user>.github.io/nchoot/`.
+1. Copy the example and fill in the values from step 5:
+   ```sh
+   cp firebase.config.example.json firebase.config.json
+   ```
+   It must be valid JSON: the console shows a JavaScript object (`apiKey: "…"`), so put the keys
+   in double quotes (`"apiKey": "…"`).
+2. Store the same file as a repository secret for the deploy workflow:
+   ```sh
+   gh secret set FIREBASE_CONFIG < firebase.config.json
+   gh workflow run deploy.yml        # publish again with the config
+   ```
+
+**This keeps the config out of git, but it doesn't make it secret.** A browser app has to download its
+Firebase config, so anyone who opens the site can read it. That's how Firebase web apps work: the
+data is protected by the database rules and the anonymous sign-in, not by hiding the config. For
+extra safety, restrict the API key to your domains in Google Cloud console → **APIs & Services →
+Credentials** → the "Browser key" → **Website restrictions**: `https://<your-github-user>.github.io/*`
+and `http://localhost:8000/*`.
+
+## 3. Publish on GitHub Pages
+
+The workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) publishes the site on
+every push to `main`, writing `firebase.config.json` from the `FIREBASE_CONFIG` secret.
+In the repo: **Settings → Pages → Source: GitHub Actions**. The game is live at
+`https://<your-github-user>.github.io/nchoot/`.
 
 On a free GitHub account Pages needs a **public** repo, so quiz files are kept out of it
 (see `.gitignore`): the host loads the JSON from their computer on the "Host a game" screen,
 and the answers never leave the host's browser until each reveal. To preload a quiz instead
-(answers visible to anyone), commit the file and set `defaultQuizUrl` in `js/config.js`.
+(answers visible to anyone), commit the file, add it to the `cp` line in the workflow and set
+`defaultQuizUrl` in [`js/settings.js`](js/settings.js).
 
 ## Playing
 
@@ -86,7 +111,7 @@ the same position.
 ES modules need a web server (opening `index.html` as a file won't work):
 
 ```sh
-python3 -m http.server 8000        # then open http://localhost:8000
+python3 -m http.server 8000        # then open http://localhost:8000 (needs firebase.config.json)
 ```
 
 To test without touching your real Firebase project, use the local emulators (needs Java 21+):
@@ -101,7 +126,8 @@ npx firebase-tools emulators:start --project demo-nchoot   # uses firebase.json 
 | File | What it does |
 | --- | --- |
 | `index.html`, `style.css` | Page shell and styles |
-| `js/config.js` | Your Firebase config and the default quiz |
+| `firebase.config.example.json` | Shape of the Firebase config; your real `firebase.config.json` is gitignored |
+| `js/settings.js` | Optional quiz to preload on the host screen |
 | `js/fb.js` | Firebase setup (anonymous sign-in, database, server clock) |
 | `js/app.js` | Start-up and home screen |
 | `js/host.js` | Host screens and game logic (timer, scoring) |
@@ -109,3 +135,4 @@ npx firebase-tools emulators:start --project demo-nchoot   # uses firebase.json 
 | `js/ui.js` | Shared UI helpers |
 | `database.rules.json` | Security rules: only the host can change the game, players can only write their own entry and one answer per question while it is open |
 | `firebase.json` | Emulator settings for local testing |
+| `.github/workflows/deploy.yml` | Publishes to GitHub Pages with the config from the `FIREBASE_CONFIG` secret |

@@ -6,7 +6,6 @@ import {
 import {
   getDatabase, connectDatabaseEmulator, ref, onValue,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js';
-import { firebaseConfig } from './config.js';
 
 export {
   ref, get, set, update, remove, onValue, onDisconnect, serverTimestamp,
@@ -21,7 +20,29 @@ const EMULATOR_CONFIG = {
   databaseURL: 'https://demo-nchoot-default-rtdb.firebaseio.com',
 };
 
-export const isConfigured = () => EMULATOR || !/PASTE/.test(firebaseConfig.apiKey || '');
+// The Firebase web config is not in the code: it is read from firebase.config.json next to
+// index.html. Locally you create that file from firebase.config.example.json (it's gitignored);
+// on GitHub Pages the deploy workflow writes it from the FIREBASE_CONFIG repository secret.
+const CONFIG_URL = './firebase.config.json';
+
+function configError(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+async function loadConfig() {
+  if (EMULATOR) return EMULATOR_CONFIG;
+  const res = await fetch(CONFIG_URL, { cache: 'no-store' })
+    .catch(() => { throw configError('config/missing', 'firebase.config.json could not be downloaded.'); });
+  if (!res.ok) throw configError('config/missing', 'firebase.config.json was not found.');
+  const config = await res.json()
+    .catch(() => { throw configError('config/invalid', 'firebase.config.json is not valid JSON.'); });
+  if (/YOUR_/.test(JSON.stringify(config))) {
+    throw configError('config/placeholder', 'firebase.config.json still has the example values.');
+  }
+  const missing = ['apiKey', 'projectId', 'databaseURL'].filter((k) => !config?.[k]);
+  if (missing.length) throw configError('config/incomplete', `firebase.config.json is missing: ${missing.join(', ')}.`);
+  return config;
+}
 
 export let db;
 export let uid;
@@ -31,9 +52,7 @@ let offset = 0;
 export const serverNow = () => Date.now() + offset;
 
 export async function connect() {
-  const config = EMULATOR ? EMULATOR_CONFIG : firebaseConfig;
-  if (!config.databaseURL) throw new Error('databaseURL is missing');
-  const app = initializeApp(config);
+  const app = initializeApp(await loadConfig());
   // Session persistence: each browser tab is its own player and keeps its identity on reload.
   const auth = initializeAuth(app, { persistence: browserSessionPersistence });
   db = getDatabase(app);
@@ -50,6 +69,12 @@ export async function connect() {
 export function explain(err) {
   const code = err?.code || '';
   const msg = String(err?.message || err || 'Unknown error');
+  if (code.startsWith('config/')) {
+    const fix = code === 'config/invalid'
+      ? ' Keys and text values need double quotes, like "apiKey": "AIza…".'
+      : '';
+    return `${msg}${fix} Running locally: copy firebase.config.example.json to firebase.config.json and fill in your values. On GitHub Pages: set the FIREBASE_CONFIG repository secret and run the deploy workflow again. See the README.`;
+  }
   if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
     return 'Anonymous sign-in is turned off. In the Firebase console go to Authentication → Sign-in method and enable "Anonymous".';
   }
@@ -57,7 +82,7 @@ export function explain(err) {
     return `${location.hostname} is not an authorized domain. Add it in the Firebase console under Authentication → Settings → Authorized domains.`;
   }
   if (code === 'auth/invalid-api-key' || code.startsWith('auth/api-key')) {
-    return 'The apiKey in js/config.js is not valid. Copy the config again from the Firebase console.';
+    return 'The apiKey in firebase.config.json is not valid. Copy the config again from the Firebase console.';
   }
   if (code === 'auth/network-request-failed') {
     return 'Could not reach Firebase. Check your connection, VPN or firewall.';
@@ -66,7 +91,7 @@ export function explain(err) {
     return 'The database refused the request. Check that the rules from database.rules.json are published (Realtime Database → Rules).';
   }
   if (/databaseURL|Database URL/i.test(msg)) {
-    return 'databaseURL is missing in js/config.js. Copy it from the Firebase console: Realtime Database → Data, the URL above the data tree.';
+    return 'databaseURL is missing in firebase.config.json. Copy it from the Firebase console: Realtime Database → Data, the URL above the data tree.';
   }
   return msg;
 }

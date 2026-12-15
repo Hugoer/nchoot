@@ -4,3 +4,6 @@ node_modules/
 
 # Quiz files hold the correct answers: keep them out of the public repo.
 frontend_quiz_2026.json
+
+# Firebase web config: local copy for development; the deploy workflow writes it from the FIREBASE_CONFIG secret.
+firebase.config.json
