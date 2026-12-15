@@ -1,0 +1,6 @@
+.DS_Store
+node_modules/
+*-debug.log
+
+# Quiz files hold the correct answers: keep them out of the public repo.
+frontend_quiz_2026.json
