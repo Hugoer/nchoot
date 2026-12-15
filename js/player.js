@@ -5,7 +5,7 @@ import {
 } from './fb.js';
 import {
   h, screen, toast, fatal, topbar, timer, setTimer, optionTile, questionHead, rich, field,
-  leaderboard, podium, reviewList, fmt, ordinal, goHome, onTick, baseUrl, countdownView,
+  leaderboard, podium, reviewList, fmt, ordinal, goHome, onTick, baseUrl, countdownView, safeUrl,
 } from './ui.js';
 import { play, preload } from './sound.js';
 
@@ -252,6 +252,8 @@ function buildReveal(r) {
     me && h('section.standing', {},
       h('div', {}, h('span.label', {}, 'Total score'), h('div.stat-big', {}, fmt(me.score))),
       h('div', {}, h('span.label', {}, 'Rank'), h('div.stat-big', {}, ordinal(me.rank), h('small', {}, ` of ${total}`)))),
+    safeUrl(st.mdnUrl) && h('a.btn.ghost.mdn-link', { href: st.mdnUrl, target: '_blank', rel: 'noopener noreferrer' },
+      'Learn more on MDN ↗'),
     h('p.muted.center-text', {}, 'Next question in a moment…'));
   return { el };
 }

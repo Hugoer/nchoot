@@ -137,6 +137,7 @@ code {
 .btn.on-primary { background: rgb(255 255 255 / 0.14); color: #fff; border-color: rgb(255 255 255 / 0.3); }
 .btn.on-primary:hover { background: rgb(255 255 255 / 0.22); }
 .btn.big { padding: 17px 30px; font-size: 1.1rem; }
+a.btn { display: block; text-decoration: none; }
 .btn.small { padding: 8px 14px; font-size: 0.9rem; border-radius: 11px; }
 :focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
 

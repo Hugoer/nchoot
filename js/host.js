@@ -306,6 +306,7 @@ async function endQuestion(i) {
       scores,
       state: {
         phase: 'reveal', q: i, question: publicQuestion(q), correct: q.correct, counts, leaderboard: ranking(scores, 5),
+        mdnUrl: safeUrl(q.mdnUrl), // only sent with the reveal: the URL could give the answer away
       },
     });
   } catch (e) {
