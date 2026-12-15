@@ -81,6 +81,9 @@ export function explain(err) {
   if (code === 'auth/unauthorized-domain') {
     return `${location.hostname} is not an authorized domain. Add it in the Firebase console under Authentication → Settings → Authorized domains.`;
   }
+  if (/referr?er/i.test(code) || /referr?er/i.test(msg)) {
+    return `This address (${location.origin}) is not allowed to use the Firebase API key. Add it in Google Cloud console → APIs & Services → Credentials → Browser key → Application restrictions → Websites.`;
+  }
   if (code === 'auth/invalid-api-key' || code.startsWith('auth/api-key')) {
     return 'The apiKey in firebase.config.json is not valid. Copy the config again from the Firebase console.';
   }

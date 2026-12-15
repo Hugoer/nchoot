@@ -68,10 +68,14 @@ the published site. With `?emulator` in the URL a built-in demo config is used i
 
 **This keeps the config out of git, but it doesn't make it secret.** A browser app has to download its
 Firebase config, so anyone who opens the site can read it. That's how Firebase web apps work: the
-data is protected by the database rules and the anonymous sign-in, not by hiding the config. For
-extra safety, restrict the API key to your domains in Google Cloud console → **APIs & Services →
-Credentials** → the "Browser key" → **Website restrictions**: `https://<your-github-user>.github.io/*`
-and `http://localhost:8000/*`.
+data is protected by the database rules and the anonymous sign-in, not by hiding the config.
+
+For extra safety, restrict the API key to your domains: Google Cloud console → **APIs & Services →
+Credentials** → "Browser key (auto created by Firebase)" → **Application restrictions: Websites** →
+add `https://<your-github-user>.github.io/*`, `https://<project-id>.firebaseapp.com/*`,
+`http://localhost:8000/*` and `http://127.0.0.1:8000/*`. Leave the API restrictions as they are.
+Other sites then get "This address is not allowed to use the Firebase API key". The emulators use
+a fake key and aren't affected.
 
 ## 3. Publish on GitHub Pages
 
