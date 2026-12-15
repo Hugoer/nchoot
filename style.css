@@ -132,6 +132,8 @@ code {
 .btn.primary:hover:not(:disabled) { background: var(--primary-hover); }
 .btn.ghost { background: transparent; border-color: var(--line); color: var(--primary); }
 .btn.ghost:hover:not(:disabled) { background: var(--primary-soft); }
+.btn.ghost.danger { color: var(--bad); }
+.btn.ghost.danger:hover:not(:disabled) { background: var(--bad-soft); border-color: var(--bad); }
 .btn.on-primary { background: rgb(255 255 255 / 0.14); color: #fff; border-color: rgb(255 255 255 / 0.3); }
 .btn.on-primary:hover { background: rgb(255 255 255 / 0.22); }
 .btn.big { padding: 17px 30px; font-size: 1.1rem; }

@@ -393,14 +393,30 @@ async function playAgain() {
   }
 }
 
+// Back to the lobby with the same PIN and players; scores are wiped and answers reshuffled.
+async function restartGame() {
+  const midGame = room?.state?.phase !== 'end';
+  if (midGame && !confirm('Restart the game? Scores are reset and everyone goes back to the lobby.')) return;
+  await playAgain();
+}
+
 async function closeGame() {
-  if (!confirm('Close this game for everyone?')) return;
+  if (!confirm('Cancel this game for everyone? Players will see that the game has ended.')) return;
   sessionStorage.removeItem(KEY);
   try { await remove(ref(db, `rooms/${pin}`)); } catch (e) { console.warn(e); }
   goHome();
 }
 
 // ---------- Screens ----------
+
+// Host-only header: these controls never appear on players' screens.
+function hostBar(label, { restart = true } = {}) {
+  return topbar(
+    h('span.muted', {}, label),
+    restart && h('button.btn.ghost.small', { onclick: restartGame, title: 'Back to the lobby with the same players' }, 'Restart'),
+    h('button.btn.ghost.small.danger', { onclick: closeGame, title: 'End the game for everyone' }, 'Cancel game'),
+  );
+}
 
 function render() {
   const st = room.state || { phase: 'lobby' };
@@ -447,7 +463,7 @@ function buildLobby() {
   loop('lobby');
 
   const el = h('main.wrap.enter', {},
-    topbar(h('span.muted', {}, game.title), h('button.btn.ghost.small', { onclick: closeGame }, 'Cancel game')),
+    hostBar(game.title, { restart: false }),
     h('section.join', {},
       h('div.join-text', {},
         h('span.label', {}, 'Go to'),
@@ -494,7 +510,7 @@ function buildCountdown(r) {
   stopLoop();
   if (end - serverNow() > COUNTDOWN - 500) play('countdown');
   const secs = game.duration / 1000;
-  const { el, num } = countdownView(end, st.duration, topbar(h('span.muted', {}, `PIN ${pin}`)),
+  const { el, num } = countdownView(end, st.duration, hostBar(`PIN ${pin}`),
     `${game.title} · ${game.questions.length} questions · ${secs} seconds each`);
   return { el, refresh(cur) { num.dataset.end = cur.state.startedAt + cur.state.duration; } };
 }
@@ -506,7 +522,7 @@ function buildQuestion(r) {
   const t = timer(st.startedAt + st.duration, st.duration);
   const answered = h('strong');
   const el = h('main.wrap.enter', {},
-    topbar(h('span.muted', {}, `PIN ${pin}`)),
+    hostBar(`PIN ${pin}`),
     questionHead(st.q, game.questions.length, q.topic),
     t,
     h('h1.question', {}, rich(q.text)),
@@ -538,7 +554,7 @@ function buildReveal(r) {
   }, last ? 'Show final results' : 'Next question');
   const board = st.leaderboard || [];
   const el = h('main.wrap.enter', {},
-    topbar(h('span.muted', {}, `PIN ${pin}`)),
+    hostBar(`PIN ${pin}`),
     questionHead(st.q, game.questions.length, q.topic),
     h('h1.question', {}, rich(q.text)),
     h('div.options', {}, q.options.map((o, i) => optionTile(i, o, {
@@ -566,7 +582,7 @@ function buildEnd(r) {
   let headline = 'Game over';
   if (board.length) headline = tie ? "It's a tie at the top!" : `${board[0].name} wins!`;
   const el = h('main.wrap.enter', {},
-    topbar(h('span.muted', {}, game.title)),
+    hostBar(game.title),
     h('section.final', {}, h('span.label', {}, 'Final results'), h('h1', {}, headline)),
     board.length && podium(board),
     board.length && leaderboard(board),

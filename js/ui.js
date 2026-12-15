@@ -51,7 +51,7 @@ setInterval(() => {
     if (!end) continue;
     const left = Math.max(0, end - now);
     el.style.setProperty('--p', total ? Math.min(1, left / total) : 0);
-    el.querySelector('.timer-num').textContent = Math.ceil(left / 1000);
+    el.querySelector('.timer-num').textContent = Math.min(Math.ceil(left / 1000), Math.round(total / 1000));
     el.classList.toggle('urgent', left <= 5000);
   }
   for (const el of appEl.querySelectorAll('.countdown-num[data-end]')) {
