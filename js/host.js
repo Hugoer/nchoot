@@ -5,19 +5,22 @@ import {
 } from './fb.js';
 import {
   h, screen, toast, fatal, topbar, timer, setTimer, optionTile, questionHead, rich, field,
-  leaderboard, podium, reviewList, goHome, onTick, safeUrl,
+  leaderboard, podium, reviewList, goHome, onTick, safeUrl, countdownView,
 } from './ui.js';
 import { defaultQuizUrl } from './settings.js';
+import { play, loop, stopLoop, preload } from './sound.js';
 
 const KEY = 'nchoot.host';
 const GRACE = 1000; // ms: answers that reach the server up to 1 s after the timer still count
 const MAX_POINTS = 1000; // a correct answer is worth 500–1000 points, more the faster it is
+const COUNTDOWN = 3000; // ms of 3-2-1 before the first question
 
 let pin;
 let game; // { title, duration, shuffle, source: [...], questions: [...] }
 let room = null; // latest snapshot of rooms/{pin}
 let ending = null; // "gameNo:question" being closed, so a question is never scored twice
 let busy = false;
+let ticks = { key: null, last: null, up: false }; // countdown beeps already played for this question
 
 export const hasSession = () => !!sessionStorage.getItem(KEY);
 
@@ -187,6 +190,7 @@ async function createRoom(g) {
 function run(p, g) {
   pin = p;
   game = g;
+  preload('lobby', 'join', 'countdown', 'question', 'tick', 'timeup', 'reveal', 'final');
   onValue(ref(db, `rooms/${pin}`), (snap) => {
     room = snap.val();
     if (!room) {
@@ -203,6 +207,7 @@ function run(p, g) {
     autoEnd();
   }, (e) => fatal('Lost access to the game', explain(e)));
   onTick(autoEnd);
+  onTick(timerSounds);
 }
 
 const gameNo = () => room?.gameNo || 1;
@@ -253,6 +258,20 @@ function ranking(scores, limit = Infinity) {
 
 const publicQuestion = (q) => ({ text: q.text, options: q.options, topic: q.topic || '' });
 
+async function startCountdown() {
+  if (busy) return;
+  busy = true;
+  try {
+    await update(ref(db, `rooms/${pin}`), {
+      state: { phase: 'countdown', startedAt: serverTimestamp(), duration: COUNTDOWN },
+    });
+  } catch (e) {
+    toast(explain(e));
+  } finally {
+    busy = false;
+  }
+}
+
 async function startQuestion(i) {
   if (busy) return;
   busy = true;
@@ -296,14 +315,38 @@ async function endQuestion(i) {
 }
 
 // Ends the question when the time is up or when every connected player has answered.
+// After the 3-2-1, shows the first question.
 function autoEnd() {
   const st = room?.state;
+  if (st?.phase === 'countdown') {
+    if (typeof st.startedAt === 'number' && serverNow() >= st.startedAt + st.duration) startQuestion(0);
+    return;
+  }
   if (!st || st.phase !== 'question' || ending === `${gameNo()}:${st.q}`) return;
   const answers = room.answers?.[st.q] || {};
   const online = players().filter((p) => p.online);
   const allIn = online.length > 0 && online.every((p) => answers[p.uid]);
   const timeUp = typeof st.startedAt === 'number' && serverNow() >= st.startedAt + st.duration + GRACE;
   if (allIn || timeUp) endQuestion(st.q);
+}
+
+// A tick for each of the last 5 seconds, then the time-up sound.
+function timerSounds() {
+  const st = room?.state;
+  if (st?.phase !== 'question' || typeof st.startedAt !== 'number') return;
+  const key = `${gameNo()}:${st.q}`;
+  if (ticks.key !== key) ticks = { key, last: null, up: false };
+  const left = st.startedAt + st.duration - serverNow();
+  const second = Math.ceil(left / 1000);
+  if (left > 0 && second <= 5 && second !== ticks.last) {
+    ticks.last = second;
+    play('tick');
+  }
+  if (left <= 0 && !ticks.up) {
+    ticks.up = true;
+    stopLoop();
+    play('timeup');
+  }
 }
 
 async function next() {
@@ -363,6 +406,7 @@ function render() {
   const st = room.state || { phase: 'lobby' };
   const g = gameNo();
   if (st.phase === 'lobby') screen(`h-lobby-${g}`, buildLobby, room);
+  else if (st.phase === 'countdown') screen(`h-cd-${g}`, buildCountdown, room);
   else if (st.phase === 'question') screen(`h-q-${g}-${st.q}`, buildQuestion, room);
   else if (st.phase === 'reveal') screen(`h-r-${g}-${st.q}`, buildReveal, room);
   else screen(`h-end-${g}`, buildEnd, room);
@@ -386,7 +430,7 @@ function buildLobby() {
   const chips = new Map();
   const count = h('span.count');
   const start = h('button.btn.primary.big', {
-    onclick: async () => { start.disabled = true; await startQuestion(0); start.disabled = false; },
+    onclick: async () => { start.disabled = true; await startCountdown(); start.disabled = false; },
   }, 'Start game');
   const copy = h('button.btn.on-primary.small', {
     onclick: async () => {
@@ -399,6 +443,8 @@ function buildLobby() {
     },
   }, 'Copy invite link');
   const empty = h('p.muted', {}, 'Waiting for players to join…');
+  let primed = false; // no join sound for players already there when the screen opens
+  loop('lobby');
 
   const el = h('main.wrap.enter', {},
     topbar(h('span.muted', {}, game.title), h('button.btn.ghost.small', { onclick: closeGame }, 'Cancel game')),
@@ -424,6 +470,7 @@ function buildLobby() {
           const chip = h('span.chip');
           chips.set(p.uid, chip);
           list.append(chip);
+          if (primed) play('join');
         }
         const chip = chips.get(p.uid);
         chip.textContent = p.name;
@@ -436,13 +483,26 @@ function buildLobby() {
       if (!ps.length) list.replaceChildren(empty);
       else empty.remove();
       start.disabled = busy || ps.length === 0;
+      primed = true;
     },
   };
+}
+
+function buildCountdown(r) {
+  const st = r.state;
+  const end = st.startedAt + st.duration;
+  stopLoop();
+  if (end - serverNow() > COUNTDOWN - 500) play('countdown');
+  const secs = game.duration / 1000;
+  const { el, num } = countdownView(end, st.duration, topbar(h('span.muted', {}, `PIN ${pin}`)),
+    `${game.title} · ${game.questions.length} questions · ${secs} seconds each`);
+  return { el, refresh(cur) { num.dataset.end = cur.state.startedAt + cur.state.duration; } };
 }
 
 function buildQuestion(r) {
   const st = r.state;
   const q = game.questions[st.q];
+  loop('question');
   const t = timer(st.startedAt + st.duration, st.duration);
   const answered = h('strong');
   const el = h('main.wrap.enter', {},
@@ -468,6 +528,8 @@ function buildQuestion(r) {
 function buildReveal(r) {
   const st = r.state;
   const q = game.questions[st.q];
+  stopLoop();
+  play('reveal');
   const counts = st.counts || [];
   const max = Math.max(1, ...counts.map((c) => c || 0));
   const last = st.q + 1 >= game.questions.length;
@@ -497,6 +559,8 @@ function buildReveal(r) {
 
 function buildEnd(r) {
   const st = r.state;
+  stopLoop();
+  play('final');
   const board = st.leaderboard || [];
   const tie = board.length > 1 && board[1].rank === 1;
   let headline = 'Game over';

@@ -5,8 +5,9 @@ import {
 } from './fb.js';
 import {
   h, screen, toast, fatal, topbar, timer, setTimer, optionTile, questionHead, rich, field,
-  leaderboard, podium, reviewList, fmt, ordinal, goHome, onTick, baseUrl,
+  leaderboard, podium, reviewList, fmt, ordinal, goHome, onTick, baseUrl, countdownView,
 } from './ui.js';
+import { play, preload } from './sound.js';
 
 const KEY = 'nchoot.player';
 let pin;
@@ -78,6 +79,7 @@ export function join(prefill = '') {
 function start(p, n) {
   pin = p;
   name = n;
+  preload('countdown', 'correct', 'wrong', 'final');
   const me = `rooms/${pin}/players/${uid}`;
   // Presence: mark this player offline if the tab closes or the connection drops.
   unsubs.push(onValue(ref(db, '.info/connected'), async (snap) => {
@@ -132,6 +134,8 @@ function render() {
   const g = gameNo();
   if (st.phase === 'lobby') {
     screen(`p-lobby-${g}`, buildLobby, room);
+  } else if (st.phase === 'countdown') {
+    screen(`p-cd-${g}`, buildCountdown, room);
   } else if (st.phase === 'question') {
     const mine = myAnswer(st);
     const late = !mine && typeof st.startedAt === 'number' && serverNow() >= st.startedAt + st.duration;
@@ -218,10 +222,19 @@ function buildQuestion(r) {
   };
 }
 
+function buildCountdown(r) {
+  const st = r.state;
+  const end = st.startedAt + st.duration;
+  if (end - serverNow() > st.duration - 500) play('countdown');
+  const { el, num } = countdownView(end, st.duration, playerBar(), `Question 1 of ${r.total} is coming`);
+  return { el, refresh(cur) { num.dataset.end = cur.state.startedAt + cur.state.duration; } };
+}
+
 function buildReveal(r) {
   const st = r.state;
   const me = r.scores?.[uid];
   const last = me?.last;
+  if (me) play(last?.correct ? 'correct' : 'wrong');
   const total = Object.keys(r.scores || {}).length;
   let kind = 'none';
   let title = 'No answer';
@@ -245,6 +258,7 @@ function buildReveal(r) {
 
 function buildEnd(r) {
   const st = r.state;
+  play('final');
   const me = r.scores?.[uid];
   const board = st.leaderboard || [];
   const el = h('main.wrap.narrow.enter', {},

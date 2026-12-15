@@ -1,5 +1,6 @@
 // Small DOM helpers and the pieces of UI shared by the host and the players.
 import { serverNow, EMULATOR } from './fb.js';
+import { isMuted, setMuted } from './sound.js';
 
 const appEl = document.getElementById('app');
 const PROPS = new Set(['value', 'checked', 'disabled', 'selected', 'type', 'hidden']);
@@ -53,10 +54,21 @@ setInterval(() => {
     el.querySelector('.timer-num').textContent = Math.ceil(left / 1000);
     el.classList.toggle('urgent', left <= 5000);
   }
+  for (const el of appEl.querySelectorAll('.countdown-num[data-end]')) {
+    const left = Number(el.dataset.end) - now;
+    if (!Number.isFinite(left)) continue;
+    const text = left > 0 ? String(Math.min(Number(el.dataset.max), Math.ceil(left / 1000))) : 'Go!';
+    if (el.textContent !== text) {
+      el.textContent = text;
+      el.classList.remove('beat');
+      void el.offsetWidth; // restart the animation
+      el.classList.add('beat');
+    }
+  }
   for (const fn of tickers) {
     try { fn(); } catch (e) { console.error(e); }
   }
-}, 200);
+}, 100);
 
 export function timer(end, total) {
   const el = h('div.timer', { role: 'timer', 'aria-label': 'Time left' },
@@ -122,7 +134,37 @@ export const field = (label, input) => h('label.field', {}, h('span.label', {}, 
 
 export const topbar = (...right) => h('header.topbar', {},
   h('div.brand', {}, h('span.mark', { 'aria-hidden': 'true' }, 'n'), 'nchoot'),
-  h('div.topbar-right', {}, ...right));
+  h('div.topbar-right', {}, ...right, muteButton()));
+
+const SPEAKER = '<path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/>';
+const ICON_ON = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SPEAKER}<path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
+const ICON_OFF = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SPEAKER}<path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg>`;
+
+// Mute toggle, remembered on this device.
+function muteButton() {
+  const btn = h('button.btn.ghost.small.icon.mute', { type: 'button', 'aria-label': 'Mute sound' });
+  const paint = () => {
+    const m = isMuted();
+    btn.innerHTML = m ? ICON_OFF : ICON_ON;
+    btn.setAttribute('aria-pressed', String(m));
+    btn.title = m ? 'Sound is off' : 'Sound is on';
+  };
+  btn.addEventListener('click', () => { setMuted(!isMuted()); paint(); });
+  paint();
+  return btn;
+}
+
+/** Big synced 3-2-1 before the first question. `end` is in server time. */
+export function countdownView(end, total, bar, subtitle) {
+  const first = Math.max(1, Math.min(total / 1000, Math.ceil((end - serverNow()) / 1000)));
+  const num = h('div.countdown-num.beat', { 'data-end': end, 'data-max': total / 1000, role: 'timer' }, String(first));
+  const el = h('main.wrap', {}, bar,
+    h('section.countdown', {},
+      h('h1', {}, 'Get ready!'),
+      h('div.countdown-ring', {}, num),
+      h('p.muted', {}, subtitle)));
+  return { el, num };
+}
 
 export function optionTile(i, text, opts = {}) {
   const { tag = 'div', extra = [], ...props } = opts;

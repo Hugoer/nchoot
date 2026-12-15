@@ -84,6 +84,13 @@ and the answers never leave the host's browser until each reveal. To preload a q
 
 To play yourself while hosting, open the site in a second tab: each tab is a separate player.
 
+## Sounds
+
+Drop MP3 files into [`sounds/`](sounds/README.md) with the names listed there (`lobby.mp3`,
+`countdown.mp3`, `correct.mp3`…). Missing files stay silent. The speaker button in the top bar
+mutes the sound on that device and is remembered. Sharing your screen on a video call? Turn on
+"share computer sound" so everyone hears the host's sounds.
+
 ## Quiz format
 
 ```json

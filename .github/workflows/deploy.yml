@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p _site
           # Files to publish. Add a quiz JSON here only if you want it public.
-          cp -r index.html style.css js _site/
+          cp -r index.html style.css js sounds _site/
           if [ -z "$FIREBASE_CONFIG" ]; then
             echo "::warning::The FIREBASE_CONFIG secret is not set, so the site will show a setup message. See the README."
             exit 0
