@@ -9,11 +9,16 @@ Firebase Realtime Database for the live part. No build step.
 - **Host**: loads the quiz JSON, creates a room (PIN + QR code), starts the game and moves it on
   to the next question. The host's browser keeps the correct answers, scores everybody and
   publishes the game state. Correct answers are only sent to players when a question is revealed.
-- **Players**: join with PIN + nickname, see each question on their own device, tap an answer.
+- **Players**: join with PIN + nickname (unique within a game, ignoring upper/lower case), see
+  each question on their own device, tap an answer. One answer per question.
+- "Start game" shows a 5-second countdown on every screen, then the first question.
 - A question ends when the timer runs out or when every connected player has answered.
-  Correct answers score 500–1000 points: the faster, the more.
+  Correct answers score 500–1000 points: the faster, the more. After each question players see
+  whether they were right, the correct answer, their score, their rank and a link to MDN.
 - At the end everybody sees the podium, the ranking and every question with its correct answer
   and the MDN link.
+- The host can **Restart** (back to the lobby with the same players, scores reset) or
+  **Cancel game** (ends it for everyone) from the header at any time. Players never see these buttons.
 - Reloading the page is safe for both host and players: they rejoin where they were (same tab).
 
 ## 1. Set up Firebase (about 5 minutes, free plan)
@@ -35,6 +40,10 @@ Menu names follow the current Firebase console (Spanish labels in brackets).
 
 The free plan allows 100 simultaneous connections.
 
+**When `database.rules.json` changes, publish it again the same way (Rules → paste → Publish).**
+The deploy workflow only publishes the website; it doesn't touch your Firebase project. Publish
+the new rules *before* pushing app changes that depend on them.
+
 ## 2. Give the app your Firebase config (without committing it)
 
 The config is read at runtime from `firebase.config.json`, next to `index.html`. That file is
@@ -51,6 +60,11 @@ gitignored; [`firebase.config.example.json`](firebase.config.example.json) shows
    gh secret set FIREBASE_CONFIG < firebase.config.json
    gh workflow run deploy.yml        # publish again with the config
    ```
+   To change the config later, edit your local file and run the same two commands.
+
+How it's wired: the app fetches `firebase.config.json` when it starts (`js/fb.js`). Locally that's
+your gitignored file; on GitHub Pages the workflow writes it from the `FIREBASE_CONFIG` secret into
+the published site. With `?emulator` in the URL a built-in demo config is used instead.
 
 **This keeps the config out of git, but it doesn't make it secret.** A browser app has to download its
 Firebase config, so anyone who opens the site can read it. That's how Firebase web apps work: the
@@ -66,11 +80,11 @@ every push to `main`, writing `firebase.config.json` from the `FIREBASE_CONFIG` 
 In the repo: **Settings → Pages → Source: GitHub Actions**. The game is live at
 `https://<your-github-user>.github.io/nchoot/`.
 
-On a free GitHub account Pages needs a **public** repo, so quiz files are kept out of it
-(see `.gitignore`): the host loads the JSON from their computer on the "Host a game" screen,
-and the answers never leave the host's browser until each reveal. To preload a quiz instead
-(answers visible to anyone), commit the file, add it to the `cp` line in the workflow and set
-`defaultQuizUrl` in [`js/settings.js`](js/settings.js).
+On a free GitHub account Pages needs a **public** repo, so quiz files are kept out of it:
+`.gitignore` ignores every `*quiz*.json`. The host loads the JSON from their computer on the
+"Host a game" screen, and the answers never leave the host's browser until each reveal. To preload
+a quiz instead (answers visible to anyone), add it with `git add -f`, add it to the `cp` line in
+the workflow and set `defaultQuizUrl` in [`js/settings.js`](js/settings.js).
 
 ## Playing
 
@@ -78,7 +92,9 @@ and the answers never leave the host's browser until each reveal. To preload a q
    question → **Create game**.
    Share your screen (or use a projector) so everyone sees the PIN and the QR code.
 2. Players: scan the QR code or open the site → **Join a game** → PIN + nickname.
-3. Host: **Start game**, then **Next question** after each reveal.
+   A nickname already in use in that game is refused; leaving the game frees it.
+3. Host: **Start game** (5-second countdown), then **Next question** after each reveal.
+   **Restart** and **Cancel game** are in the host's header.
 4. Keep the host tab visible. Browsers slow down timers in background tabs.
    **End question now** is there if you need it.
 
@@ -139,7 +155,9 @@ npx firebase-tools emulators:start --project demo-nchoot   # uses firebase.json 
 | `js/app.js` | Start-up and home screen |
 | `js/host.js` | Host screens and game logic (timer, scoring) |
 | `js/player.js` | Player screens |
-| `js/ui.js` | Shared UI helpers |
-| `database.rules.json` | Security rules: only the host can change the game, players can only write their own entry and one answer per question while it is open |
+| `js/ui.js` | Shared UI helpers (screens, timer, countdown, mute button) |
+| `js/sound.js` | Sound playback (Web Audio) and the remembered mute setting |
+| `sounds/` | MP3 files for each game moment; see [`sounds/README.md`](sounds/README.md) |
+| `database.rules.json` | Security rules: only the host can change the game; players can only write their own entry, their nickname reservation and one answer per question while it is open. Publish it in the Firebase console when it changes |
 | `firebase.json` | Emulator settings for local testing |
 | `.github/workflows/deploy.yml` | Publishes to GitHub Pages with the config from the `FIREBASE_CONFIG` secret |
