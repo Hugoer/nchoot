@@ -1,7 +1,7 @@
 // A player joins with a PIN and a nickname, renders whatever state the host publishes,
 // and writes only two things: its own player entry and one answer per question.
 import {
-  db, uid, ref, get, set, update, remove, onValue, onDisconnect, serverTimestamp, serverNow, explain,
+  db, uid, ref, get, set, update, onValue, onDisconnect, serverTimestamp, serverNow, explain,
 } from './fb.js';
 import {
   h, screen, toast, fatal, topbar, timer, setTimer, optionTile, questionHead, rich, field,
@@ -18,6 +18,12 @@ let unsubs = [];
 let closed = false;
 
 export const hasSession = () => !!sessionStorage.getItem(KEY);
+
+// Nicknames are unique per game, ignoring upper/lower case and extra spaces. Each name is
+// reserved under rooms/{pin}/names/{key}; the database rules refuse a name someone else holds,
+// so two people can't take the same name even if they join at the same moment.
+const nameKey = (n) => encodeURIComponent(n.normalize('NFC').toLowerCase()).replace(/\./g, '%2E');
+class NameTaken extends Error {}
 
 export function resume() {
   const saved = JSON.parse(sessionStorage.getItem(KEY));
@@ -50,13 +56,14 @@ export function join(prefill = '') {
     try {
       const hostSnap = await get(ref(db, `rooms/${p}/host`));
       if (!hostSnap.exists()) throw new Error(`There is no game with PIN ${p}. Check the number on the host's screen.`);
-      await update(ref(db, `rooms/${p}/players/${uid}`), { name: n, online: true, joinedAt: serverTimestamp() });
+      await claimName(p, n);
       localStorage.setItem('nchoot.name', n);
       sessionStorage.setItem(KEY, JSON.stringify({ pin: p, name: n }));
       history.replaceState(null, '', baseUrl());
       start(p, n);
     } catch (ex) {
-      err.textContent = ex.message.startsWith('There is no game') ? ex.message : explain(ex);
+      err.textContent = ex instanceof NameTaken || ex.message.startsWith('There is no game') ? ex.message : explain(ex);
+      if (ex instanceof NameTaken) nameIn.select();
       btn.disabled = false;
       btn.textContent = 'Join';
     }
@@ -72,6 +79,27 @@ export function join(prefill = '') {
         err,
         btn)),
   }));
+}
+
+async function claimName(p, n) {
+  const key = nameKey(n);
+  const taken = () => new NameTaken(`"${n}" is already playing in this game. Pick another nickname.`);
+  const holder = (await get(ref(db, `rooms/${p}/names/${key}`))).val();
+  if (holder && holder !== uid) throw taken();
+  const changes = {
+    [`names/${key}`]: uid,
+    [`players/${uid}`]: { name: n, online: true, joinedAt: serverTimestamp() },
+  };
+  // Joining again from this tab under a new name frees the old one.
+  const previous = (await get(ref(db, `rooms/${p}/players/${uid}/name`))).val();
+  if (previous && nameKey(previous) !== key) changes[`names/${nameKey(previous)}`] = null;
+  try {
+    await update(ref(db, `rooms/${p}`), changes); // all or nothing
+  } catch (e) {
+    const now = (await get(ref(db, `rooms/${p}/names/${key}`)).catch(() => null))?.val();
+    if (now && now !== uid) throw taken(); // someone took it a moment before us
+    throw e;
+  }
 }
 
 // ---------- Live game ----------
@@ -107,7 +135,10 @@ function stop() {
 async function leave() {
   stop();
   sessionStorage.removeItem(KEY);
-  try { await remove(ref(db, `rooms/${pin}/players/${uid}`)); } catch (e) { console.warn(e); }
+  try {
+    // Leaving frees the nickname for someone else.
+    await update(ref(db, `rooms/${pin}`), { [`players/${uid}`]: null, [`names/${nameKey(name)}`]: null });
+  } catch (e) { console.warn(e); }
   goHome();
 }
 
