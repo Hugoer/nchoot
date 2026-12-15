@@ -13,7 +13,7 @@ import { play, loop, stopLoop, preload } from './sound.js';
 const KEY = 'nchoot.host';
 const GRACE = 1000; // ms: answers that reach the server up to 1 s after the timer still count
 const MAX_POINTS = 1000; // a correct answer is worth 500–1000 points, more the faster it is
-const COUNTDOWN = 3000; // ms of 3-2-1 before the first question
+const COUNTDOWN = 5000; // ms of 5-4-3-2-1 before the first question (matches countdown.mp3)
 
 let pin;
 let game; // { title, duration, shuffle, source: [...], questions: [...] }
@@ -315,7 +315,7 @@ async function endQuestion(i) {
 }
 
 // Ends the question when the time is up or when every connected player has answered.
-// After the 3-2-1, shows the first question.
+// After the countdown, shows the first question.
 function autoEnd() {
   const st = room?.state;
   if (st?.phase === 'countdown') {

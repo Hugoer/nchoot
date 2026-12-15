@@ -154,7 +154,7 @@ function muteButton() {
   return btn;
 }
 
-/** Big synced 3-2-1 before the first question. `end` is in server time. */
+/** Big synced countdown (5-4-3-2-1) before the first question. `end` is in server time. */
 export function countdownView(end, total, bar, subtitle) {
   const first = Math.max(1, Math.min(total / 1000, Math.ceil((end - serverNow()) / 1000)));
   const num = h('div.countdown-num.beat', { 'data-end': end, 'data-max': total / 1000, role: 'timer' }, String(first));

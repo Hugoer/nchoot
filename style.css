@@ -389,7 +389,7 @@ button.opt:active { transform: scale(0.985); }
 .review a.mdn { justify-self: start; font-weight: 800; color: var(--primary); text-decoration: none; padding: 6px 0; }
 .review a.mdn:hover { text-decoration: underline; }
 
-/* ---------- 3-2-1 countdown ---------- */
+/* ---------- Countdown before the first question ---------- */
 .countdown { flex: 1; display: grid; place-items: center; align-content: center; gap: 28px; text-align: center; padding: 24px 0 48px; }
 .countdown h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); color: var(--primary); }
 .countdown-ring {

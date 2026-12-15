@@ -8,7 +8,7 @@ device remembers its own setting).
 | --- | --- | --- | --- |
 | `lobby.mp3` | While players join | Host | Loop |
 | `join.mp3` | Each time a player joins | Host | Once |
-| `countdown.mp3` | 3-2-1 after the host clicks "Start game" (3 seconds) | Everyone | Once |
+| `countdown.mp3` | 5-4-3-2-1 after the host clicks "Start game" (5 seconds) | Everyone | Once |
 | `question.mp3` | While a question is open | Host | Loop |
 | `tick.mp3` | Each of the last 5 seconds of a question | Host | Once per second |
 | `timeup.mp3` | The timer reaches zero | Host | Once |
